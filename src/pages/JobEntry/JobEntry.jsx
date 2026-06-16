@@ -1,71 +1,341 @@
 import { useState, useEffect } from 'react';
-import { Save } from 'lucide-react';
+import { Save, Plus, X, Calculator, Info } from 'lucide-react';
 
 const JobEntry = () => {
   const [customers, setCustomers] = useState([]);
   const [papers, setPapers] = useState([]);
+  const [machines, setMachines] = useState([]);
+  const [sizes, setSizes] = useState([]);
+  const [plates, setPlates] = useState([]);
+  const [jobTypes, setJobTypes] = useState([]);
+  const [duplicateConfigs, setDuplicateConfigs] = useState([]);
+  const [finishingItems, setFinishingItems] = useState([]);
   const [jobs, setJobs] = useState([]);
-  
+
+  // Form states
   const [formData, setFormData] = useState({
     jobNo: '',
     jobDate: new Date().toISOString().split('T')[0],
     customerId: '',
-    jobType: '',
+    jobTypeId: '',
     jobName: '',
-    quantity: '',
+    quantity: '1000',
     deliveryDate: '',
-    paperId: '',
+    machineId: '',
+    sizeId: '',
+    paperId: '', // Original paper
+    
+    // Auto-filled details from paper selection
+    paperType: '',
+    paperGsm: '',
+    originalSheetSize: '',
+    
+    numColors: '1',
     oneSideOrBoth: 'One Side',
-    printingType: 'Original Printing',
-    status: 'Pending'
+    plateQty: '1',
+    plateId: '',
+    printingType: 'Original Printing', // Original Printing, Duplicate Printing, Triplicate Printing
+    
+    // Duplicate sub-form manual overrides/selections
+    duplicateConfigId: '', // Optionally load from Duplicate Master
+    duplicatePaperId: '',
+    duplicatePrintedOrBlank: 'Printed',
+    duplicateSides: 'One Side',
+    
+    triplicatePaperId: '',
+    triplicatePrintedOrBlank: 'Printed',
+    triplicateSides: 'One Side',
+    
+    // Costing & Payments
+    profitMargin: '20',
+    advance: '0',
+    notes: ''
   });
 
+  // Selected finishing option IDs
+  const [selectedFinishings, setSelectedFinishings] = useState([]);
+
+  // Load datasets on mount
   useEffect(() => {
-    const savedCustomers = localStorage.getItem('shree_customers');
-    if (savedCustomers) setCustomers(JSON.parse(savedCustomers));
+    const savedCustomers = localStorage.getItem('shree_customers') ? JSON.parse(localStorage.getItem('shree_customers')) : [];
+    setCustomers(savedCustomers);
 
-    const savedPapers = localStorage.getItem('shree_papers');
-    if (savedPapers) setPapers(JSON.parse(savedPapers));
+    const savedPapers = localStorage.getItem('shree_papers') ? JSON.parse(localStorage.getItem('shree_papers')) : [];
+    setPapers(savedPapers);
 
-    const savedJobs = localStorage.getItem('shree_jobs');
-    if (savedJobs) {
-      const parsed = JSON.parse(savedJobs);
-      setJobs(parsed);
-      // Auto generate next Job No based on highest existing
-      setFormData(prev => ({ ...prev, jobNo: `JOB-${parsed.length + 1001}` }));
-    } else {
-      setFormData(prev => ({ ...prev, jobNo: `JOB-1001` }));
-    }
+    const savedMachines = localStorage.getItem('shree_machines') ? JSON.parse(localStorage.getItem('shree_machines')) : [];
+    setMachines(savedMachines);
+
+    const savedSizes = localStorage.getItem('shree_sizes') ? JSON.parse(localStorage.getItem('shree_sizes')) : [];
+    setSizes(savedSizes);
+
+    const savedPlates = localStorage.getItem('shree_plates') ? JSON.parse(localStorage.getItem('shree_plates')) : [];
+    setPlates(savedPlates);
+
+    const savedJobTypes = localStorage.getItem('shree_job_types') ? JSON.parse(localStorage.getItem('shree_job_types')) : [];
+    setJobTypes(savedJobTypes);
+
+    const savedDuplicates = localStorage.getItem('shree_duplicates') ? JSON.parse(localStorage.getItem('shree_duplicates')) : [];
+    setDuplicateConfigs(savedDuplicates);
+
+    const savedFinishings = localStorage.getItem('shree_finishings') ? JSON.parse(localStorage.getItem('shree_finishings')) : [];
+    setFinishingItems(savedFinishings);
+
+    const savedJobs = localStorage.getItem('shree_jobs') ? JSON.parse(localStorage.getItem('shree_jobs')) : [];
+    setJobs(savedJobs);
+
+    // Auto generate next Job No based on list length
+    setFormData(prev => ({ ...prev, jobNo: `JOB-${savedJobs.length + 1001}` }));
   }, []);
 
+  // Handle inputs
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData(prev => {
+      const updated = { ...prev, [name]: value };
+      
+      // Auto-fill paper details if original paper is changed
+      if (name === 'paperId') {
+        const paper = papers.find(p => p.id === value);
+        if (paper) {
+          updated.paperType = paper.paperType;
+          updated.paperGsm = paper.gsm;
+          updated.originalSheetSize = paper.paperSize;
+        } else {
+          updated.paperType = '';
+          updated.paperGsm = '';
+          updated.originalSheetSize = '';
+        }
+      }
+
+      // Auto-fill duplicate template configuration if duplicateConfigId is changed
+      if (name === 'duplicateConfigId') {
+        const config = duplicateConfigs.find(c => c.id === value);
+        if (config) {
+          updated.duplicatePaperId = config.duplicatePaperId;
+          updated.duplicatePrintedOrBlank = config.duplicatePrintedOrBlank;
+          updated.duplicateSides = config.duplicateSides;
+          updated.triplicatePaperId = config.triplicatePaperId || '';
+          updated.triplicatePrintedOrBlank = config.triplicatePrintedOrBlank || 'Printed';
+          updated.triplicateSides = config.triplicateSides || 'One Side';
+        }
+      }
+
+      return updated;
+    });
   };
 
+  const handleFinishingCheck = (id) => {
+    setSelectedFinishings(prev => 
+      prev.includes(id) ? prev.filter(fId => fId !== id) : [...prev, id]
+    );
+  };
+
+  // Perform Costing Math
+  const getCalculatedCost = () => {
+    const qty = parseInt(formData.quantity || 0);
+    const profitMarginPercent = parseFloat(formData.profitMargin || 0);
+    const advancePaid = parseFloat(formData.advance || 0);
+
+    // 1. Get Machine specs
+    const machine = machines.find(m => m.id === formData.machineId);
+    const ups = machine ? parseInt(machine.ups || 1) : 1;
+    const wastage = machine ? parseInt(machine.wastage || 0) : 0;
+
+    // 2. Original Paper details
+    const origPaper = papers.find(p => p.id === formData.paperId);
+    const origPaperRate = origPaper ? parseFloat(origPaper.rate || 0) : 0;
+
+    // 3. Required parent sheets
+    const originalSheetsRequired = Math.ceil(qty / ups) + wastage;
+    const originalPaperCost = originalSheetsRequired * origPaperRate;
+
+    // Duplicate copy details
+    let duplicateSheetsRequired = 0;
+    let duplicatePaperCost = 0;
+    const isDuplicate = formData.printingType === 'Duplicate Printing' || formData.printingType === 'Triplicate Printing';
+    if (isDuplicate && formData.duplicatePaperId) {
+      const dupPaper = papers.find(p => p.id === formData.duplicatePaperId);
+      const dupPaperRate = dupPaper ? parseFloat(dupPaper.rate || 0) : 0;
+      duplicateSheetsRequired = Math.ceil(qty / ups) + wastage;
+      duplicatePaperCost = duplicateSheetsRequired * dupPaperRate;
+    }
+
+    // Triplicate copy details
+    let triplicateSheetsRequired = 0;
+    let triplicatePaperCost = 0;
+    const isTriplicate = formData.printingType === 'Triplicate Printing';
+    if (isTriplicate && formData.triplicatePaperId) {
+      const tripPaper = papers.find(p => p.id === formData.triplicatePaperId);
+      const tripPaperRate = tripPaper ? parseFloat(tripPaper.rate || 0) : 0;
+      triplicateSheetsRequired = Math.ceil(qty / ups) + wastage;
+      triplicatePaperCost = triplicateSheetsRequired * tripPaperRate;
+    }
+
+    const totalSheets = originalSheetsRequired + duplicateSheetsRequired + triplicateSheetsRequired;
+    const totalPaperCost = originalPaperCost + duplicatePaperCost + triplicatePaperCost;
+
+    // 4. Plates
+    const colorsCount = parseInt(formData.numColors || 1);
+    const origSidesFactor = formData.oneSideOrBoth === 'Both Side' ? 2 : 1;
+    const originalPlates = colorsCount * origSidesFactor;
+
+    let duplicatePlates = 0;
+    if (isDuplicate && formData.duplicatePrintedOrBlank === 'Printed') {
+      const dupSidesFactor = formData.duplicateSides === 'Both Side' ? 2 : 1;
+      duplicatePlates = colorsCount * dupSidesFactor;
+    }
+
+    let triplicatePlates = 0;
+    if (isTriplicate && formData.triplicatePrintedOrBlank === 'Printed') {
+      const tripSidesFactor = formData.triplicateSides === 'Both Side' ? 2 : 1;
+      triplicatePlates = colorsCount * tripSidesFactor;
+    }
+
+    const totalPlatesQty = originalPlates + duplicatePlates + triplicatePlates;
+    const selectedPlate = plates.find(p => p.id === formData.plateId);
+    const plateRate = selectedPlate ? parseFloat(selectedPlate.plateRate || 0) : 0;
+    const totalPlateCost = totalPlatesQty * plateRate;
+
+    // 5. Printing Cost (based on impressions through the press)
+    // Impressions run = sum of sheets multiplied by their printing side factors
+    const originalImpressions = originalSheetsRequired * origSidesFactor;
+    
+    let duplicateImpressions = 0;
+    if (isDuplicate && formData.duplicatePrintedOrBlank === 'Printed') {
+      const dupSidesFactor = formData.duplicateSides === 'Both Side' ? 2 : 1;
+      duplicateImpressions = duplicateSheetsRequired * dupSidesFactor;
+    }
+
+    let triplicateImpressions = 0;
+    if (isTriplicate && formData.triplicatePrintedOrBlank === 'Printed') {
+      const tripSidesFactor = formData.triplicateSides === 'Both Side' ? 2 : 1;
+      triplicateImpressions = triplicateSheetsRequired * tripSidesFactor;
+    }
+
+    const totalImpressions = originalImpressions + duplicateImpressions + triplicateImpressions;
+
+    let printingCost = 0;
+    if (machine && totalImpressions > 0) {
+      const baseRate = parseFloat(machine.perThousandRate || 0);
+      const nextRate = parseFloat(machine.nextThousandRate || 0);
+      
+      // Calculate based on thousands
+      if (totalImpressions <= 1000) {
+        printingCost = baseRate;
+      } else {
+        const extraThousands = Math.ceil((totalImpressions - 1000) / 1000);
+        printingCost = baseRate + (extraThousands * nextRate);
+      }
+      // Multiply printing runs by color count
+      printingCost = printingCost * colorsCount;
+    }
+
+    // 6. Finishing Cost
+    let totalFinishingCost = 0;
+    selectedFinishings.forEach(fId => {
+      const fItem = finishingItems.find(f => f.id === fId);
+      if (fItem) {
+        const rate = parseFloat(fItem.rate || 0);
+        // E.g. folding/numbering/perforation is usually charged per 1000 copies, cutting/lamination flat
+        if (fItem.finishingType === 'Numbering' || fItem.finishingType === 'Folding' || fItem.finishingType === 'Perforation') {
+          totalFinishingCost += rate * (qty / 1000);
+        } else {
+          totalFinishingCost += rate; // Flat rate
+        }
+      }
+    });
+
+    // 7. Overall summaries
+    const totalCost = totalPaperCost + totalPlateCost + printingCost + totalFinishingCost;
+    const jobRate = totalCost * (1 + profitMarginPercent / 100);
+    const balance = jobRate - advancePaid;
+
+    return {
+      totalSheets,
+      paperCost: totalPaperCost.toFixed(2),
+      plateQty: totalPlatesQty,
+      plateCost: totalPlateCost.toFixed(2),
+      printingCost: printingCost.toFixed(2),
+      finishingCost: totalFinishingCost.toFixed(2),
+      totalCost: totalCost.toFixed(2),
+      jobRate: jobRate.toFixed(2),
+      balance: Math.max(0, balance).toFixed(2)
+    };
+  };
+
+  const costResult = getCalculatedCost();
+
+  // Handle Form Submit
   const handleSubmit = (e) => {
     e.preventDefault();
-    const newJob = { ...formData, id: Date.now().toString() };
-    const updatedJobs = [...jobs, newJob];
+
+    const math = getCalculatedCost();
     
+    // Seed department stage tracking tracking object
+    const initialTracking = {
+      Designing: { status: 'Pending', startedBy: '', completedBy: '', startTime: '', endTime: '' },
+      Printing: { status: 'Pending', startedBy: '', completedBy: '', startTime: '', endTime: '' },
+      Cutting: { status: 'Pending', startedBy: '', completedBy: '', startTime: '', endTime: '' },
+      Lamination: { status: 'Pending', startedBy: '', completedBy: '', startTime: '', endTime: '' },
+      Binding: { status: 'Pending', startedBy: '', completedBy: '', startTime: '', endTime: '' },
+      Packing: { status: 'Pending', startedBy: '', completedBy: '', startTime: '', endTime: '' }
+    };
+
+    const newJob = {
+      ...formData,
+      id: Date.now().toString(),
+      totalSheets: costResult.totalSheets,
+      paperCost: costResult.paperCost,
+      plateQty: costResult.plateQty,
+      plateCost: costResult.plateCost,
+      printingCost: costResult.printingCost,
+      finishingCost: costResult.finishingCost,
+      totalCost: costResult.totalCost,
+      jobRate: costResult.jobRate,
+      balance: costResult.balance,
+      selectedFinishingIds: selectedFinishings,
+      status: 'Designing', // First stage overall
+      tracking: initialTracking
+    };
+
+    const updatedJobs = [...jobs, newJob];
     setJobs(updatedJobs);
     localStorage.setItem('shree_jobs', JSON.stringify(updatedJobs));
-    
-    // Reset form but keep auto Job No incrementing
+
+    // Reset Form
     setFormData({
       jobNo: `JOB-${updatedJobs.length + 1001}`,
       jobDate: new Date().toISOString().split('T')[0],
       customerId: '',
-      jobType: '',
+      jobTypeId: '',
       jobName: '',
-      quantity: '',
+      quantity: '1000',
       deliveryDate: '',
+      machineId: '',
+      sizeId: '',
       paperId: '',
+      paperType: '',
+      paperGsm: '',
+      originalSheetSize: '',
+      numColors: '1',
       oneSideOrBoth: 'One Side',
+      plateQty: '1',
+      plateId: '',
       printingType: 'Original Printing',
-      status: 'Pending'
+      duplicateConfigId: '',
+      duplicatePaperId: '',
+      duplicatePrintedOrBlank: 'Printed',
+      duplicateSides: 'One Side',
+      triplicatePaperId: '',
+      triplicatePrintedOrBlank: 'Printed',
+      triplicateSides: 'One Side',
+      profitMargin: '20',
+      advance: '0',
+      notes: ''
     });
-    alert("Job created successfully!");
+    setSelectedFinishings([]);
+    alert("Job Ticket order created successfully!");
   };
 
   const getCustomerName = (id) => customers.find(c => c.id === id)?.name || 'Unknown';
@@ -73,128 +343,334 @@ const JobEntry = () => {
   return (
     <div>
       <div className="page-header">
-        <h1 className="page-title">Job Entry</h1>
+        <h1 className="page-title">Job Ticket Entry Form</h1>
+        <p style={{ color: 'var(--text-secondary)' }}>Log new production jobs with automated calculators & cost estimates</p>
       </div>
 
-      <div className="card" style={{ marginBottom: '2rem' }}>
-        <h2 style={{ fontSize: '1.25rem', marginBottom: '1.5rem' }}>Create New Job</h2>
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
         
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1.5rem' }}>
+        {/* Core details */}
+        <div className="card">
+          <h3 style={{ fontSize: '1.25rem', marginBottom: '1.5rem', fontWeight: 700, color: 'var(--primary-color)' }}>General Information</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
             <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Job No. (Auto)</label>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Job No. (Auto)</label>
               <input type="text" disabled value={formData.jobNo} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }} />
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Job Date</label>
-              <input type="date" name="jobDate" value={formData.jobDate} onChange={handleInputChange} style={{ width: '100%', padding: '0.5rem', borderRadius: '0.25rem', border: '1px solid var(--border-color)' }} />
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Job Date</label>
+              <input type="date" required name="jobDate" value={formData.jobDate} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }} />
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Customer Name *</label>
-              <select required name="customerId" value={formData.customerId} onChange={handleInputChange} style={{ width: '100%', padding: '0.5rem', borderRadius: '0.25rem', border: '1px solid var(--border-color)' }}>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Customer Name *</label>
+              <select required name="customerId" value={formData.customerId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
                 <option value="">Select Customer</option>
                 {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Job Type *</label>
+              <select required name="jobTypeId" value={formData.jobTypeId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                <option value="">Select Job Type</option>
+                {jobTypes.map(jt => <option key={jt.id} value={jt.id}>{jt.typeName}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Job Name / Description *</label>
+              <input required type="text" name="jobName" placeholder="e.g. A4 Bill Book printing" value={formData.jobName} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }} />
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Quantity Required *</label>
+              <input required type="number" name="quantity" value={formData.quantity} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }} />
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Target Delivery Date</label>
+              <input type="date" name="deliveryDate" value={formData.deliveryDate} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }} />
+            </div>
           </div>
+        </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem' }}>
+        {/* Technical Configurations */}
+        <div className="card">
+          <h3 style={{ fontSize: '1.25rem', marginBottom: '1.5rem', fontWeight: 700, color: 'var(--primary-color)' }}>Press & Printing Setup</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
             <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Job Name *</label>
-              <input required type="text" name="jobName" value={formData.jobName} onChange={handleInputChange} style={{ width: '100%', padding: '0.5rem', borderRadius: '0.25rem', border: '1px solid var(--border-color)' }} />
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Printing Machine *</label>
+              <select required name="machineId" value={formData.machineId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                <option value="">Select Machine</option>
+                {machines.map(m => <option key={m.id} value={m.id}>{m.machineName} ({m.machineSize} • Ups: {m.ups})</option>)}
+              </select>
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Quantity *</label>
-              <input required type="number" name="quantity" value={formData.quantity} onChange={handleInputChange} style={{ width: '100%', padding: '0.5rem', borderRadius: '0.25rem', border: '1px solid var(--border-color)' }} />
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Job Finished Size *</label>
+              <select required name="sizeId" value={formData.sizeId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                <option value="">Select Cut Size</option>
+                {sizes.map(s => <option key={s.id} value={s.id}>{s.sizeName} (Cut: {s.cutInPerPaper})</option>)}
+              </select>
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Delivery Date</label>
-              <input type="date" name="deliveryDate" value={formData.deliveryDate} onChange={handleInputChange} style={{ width: '100%', padding: '0.5rem', borderRadius: '0.25rem', border: '1px solid var(--border-color)' }} />
-            </div>
-            
-            <div style={{ gridColumn: '1 / -1', marginTop: '1rem' }}>
-              <h3 style={{ fontSize: '1rem', marginBottom: '1rem', color: 'var(--primary-color)' }}>Paper & Printing Details</h3>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Paper Selection *</label>
-              <select required name="paperId" value={formData.paperId} onChange={handleInputChange} style={{ width: '100%', padding: '0.5rem', borderRadius: '0.25rem', border: '1px solid var(--border-color)' }}>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Paper Stock (Original) *</label>
+              <select required name="paperId" value={formData.paperId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
                 <option value="">Select Paper</option>
                 {papers.map(p => <option key={p.id} value={p.id}>{p.paperType} - {p.gsm} GSM ({p.paperSize})</option>)}
               </select>
             </div>
+
+            {/* Read-only / auto-fed fields */}
             <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Sides</label>
-              <select name="oneSideOrBoth" value={formData.oneSideOrBoth} onChange={handleInputChange} style={{ width: '100%', padding: '0.5rem', borderRadius: '0.25rem', border: '1px solid var(--border-color)' }}>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Original GSM (Auto)</label>
+              <input type="text" disabled value={formData.paperGsm || 'Choose Paper'} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }} />
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Original Parent Size (Auto)</label>
+              <input type="text" disabled value={formData.originalSheetSize || 'Choose Paper'} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }} />
+            </div>
+
+            <div>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Number of Colours</label>
+              <select name="numColors" value={formData.numColors} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                <option value="1">1 Colour</option>
+                <option value="2">2 Colour</option>
+                <option value="3">3 Colour</option>
+                <option value="4">4 Colour (Full/CMYK)</option>
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Printing Sides</label>
+              <select name="oneSideOrBoth" value={formData.oneSideOrBoth} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
                 <option>One Side</option>
                 <option>Both Side</option>
               </select>
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Printing Type</label>
-              <select name="printingType" value={formData.printingType} onChange={handleInputChange} style={{ width: '100%', padding: '0.5rem', borderRadius: '0.25rem', border: '1px solid var(--border-color)' }}>
-                <option>Original Printing</option>
-                <option>Duplicate Printing</option>
-                <option>Triplicate Printing</option>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Plate Model Selection *</label>
+              <select required name="plateId" value={formData.plateId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                <option value="">Select Plate Type</option>
+                {plates.map(p => <option key={p.id} value={p.id}>{p.plateName} ({p.plateSize} • ₹{p.plateRate})</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Calculated Plate Qty</label>
+              <input type="text" disabled value={costResult.plateQty} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem', fontWeight: 700 }} />
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Printing Classification</label>
+              <select name="printingType" value={formData.printingType} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                <option value="Original Printing">Original Printing</option>
+                <option value="Duplicate Printing">Original + Duplicate Printing</option>
+                <option value="Triplicate Printing">Original + Duplicate + Triplicate</option>
               </select>
             </div>
           </div>
-          
-          <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
-            <button type="submit" className="btn btn-primary" style={{ padding: '0.75rem 2rem' }}>
-              <Save size={18} /> Create Job
+        </div>
+
+        {/* Multi-part (Duplicate / Triplicate Sub masters) */}
+        {(formData.printingType === 'Duplicate Printing' || formData.printingType === 'Triplicate Printing') && (
+          <div className="card" style={{ animation: 'fadeInDown 0.4s ease both' }}>
+            <h3 style={{ fontSize: '1.25rem', marginBottom: '1.5rem', fontWeight: 700, color: 'var(--primary-color)' }}>Duplicate / Triplicate Sub-Master Details</h3>
+            
+            {/* Quick config loader */}
+            <div style={{ marginBottom: '1.5rem', maxWidth: '350px' }}>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Apply Pre-set Duplicate Template</label>
+              <select name="duplicateConfigId" value={formData.duplicateConfigId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                <option value="">-- Choose Template --</option>
+                {duplicateConfigs.map(dc => <option key={dc.id} value={dc.id}>{dc.configName} (sets: {dc.bookOfPages})</option>)}
+              </select>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
+              {/* Duplicate configs */}
+              <div style={{ padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                <h4 style={{ fontWeight: 700, marginBottom: '1rem', color: 'var(--text-sidebar)' }}>Duplicate Copy Parameters</h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div>
+                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Duplicate Copy Paper stock *</label>
+                    <select required name="duplicatePaperId" value={formData.duplicatePaperId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                      <option value="">Select Paper</option>
+                      {papers.map(p => <option key={p.id} value={p.id}>{p.paperType} - {p.gsm} GSM ({p.paperSize})</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Print Type</label>
+                    <select name="duplicatePrintedOrBlank" value={formData.duplicatePrintedOrBlank} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                      <option>Printed</option>
+                      <option>Blank</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Printing Side</label>
+                    <select name="duplicateSides" value={formData.duplicateSides} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                      <option>One Side</option>
+                      <option>Both Side</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Triplicate configs */}
+              {formData.printingType === 'Triplicate Printing' && (
+                <div style={{ padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  <h4 style={{ fontWeight: 700, marginBottom: '1rem', color: 'var(--text-sidebar)' }}>Triplicate Copy Parameters</h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Triplicate Copy Paper stock *</label>
+                      <select required name="triplicatePaperId" value={formData.triplicatePaperId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                        <option value="">Select Paper</option>
+                        {papers.map(p => <option key={p.id} value={p.id}>{p.paperType} - {p.gsm} GSM ({p.paperSize})</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Print Type</label>
+                      <select name="triplicatePrintedOrBlank" value={formData.triplicatePrintedOrBlank} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                        <option>Printed</option>
+                        <option>Blank</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Printing Side</label>
+                      <select name="triplicateSides" value={formData.triplicateSides} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                        <option>One Side</option>
+                        <option>Both Side</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Finishing List */}
+        <div className="card">
+          <h3 style={{ fontSize: '1.25rem', marginBottom: '1.5rem', fontWeight: 700, color: 'var(--primary-color)' }}>Finishing Details</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem' }}>
+            {finishingItems.map(item => (
+              <label 
+                key={item.id} 
+                style={{ 
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  gap: '0.75rem', 
+                  padding: '1rem', 
+                  border: '1px solid var(--border-color)', 
+                  borderRadius: '8px', 
+                  cursor: 'pointer',
+                  background: selectedFinishings.includes(item.id) ? 'var(--primary-light)' : '#ffffff',
+                  borderColor: selectedFinishings.includes(item.id) ? 'var(--primary-color)' : 'var(--border-color)',
+                  transition: 'all 0.2s'
+                }}
+              >
+                <input 
+                  type="checkbox" 
+                  checked={selectedFinishings.includes(item.id)}
+                  onChange={() => handleFinishingCheck(item.id)}
+                  style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                />
+                <div>
+                  <div style={{ fontWeight: 700 }}>{item.finishingType}</div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                    ₹{item.rate} ({item.finishingType === 'Numbering' || item.finishingType === 'Folding' ? 'per 1k' : 'flat'})
+                  </div>
+                </div>
+              </label>
+            ))}
+            {finishingItems.length === 0 && (
+              <div style={{ gridColumn: '1/-1', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                No finishing items configured. Go to finishing master to add options.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Costing Engine Details and Submit */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '2rem', flexWrap: 'wrap' }}>
+          {/* Notes and Advance inputs */}
+          <div className="card">
+            <h3 style={{ fontSize: '1.2rem', marginBottom: '1rem', fontWeight: 700 }}>Other Notes & Payments</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+              <div>
+                <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Additional Notes / Job Instructions</label>
+                <textarea 
+                  name="notes" 
+                  rows="4" 
+                  value={formData.notes} 
+                  onChange={handleInputChange} 
+                  placeholder="Enter details on color shades, binding margins, packaging specifications..."
+                  style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div>
+                  <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Profit Margin (%)</label>
+                  <input type="number" name="profitMargin" value={formData.profitMargin} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Advance Deposit Paid (₹)</label>
+                  <input type="number" name="advance" value={formData.advance} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }} />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Auto Costing Output Panel */}
+          <div className="card animate-pulse" style={{ background: '#f8fafc', border: '2px solid var(--primary-light)' }}>
+            <h3 style={{ fontSize: '1.25rem', marginBottom: '1.25rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Calculator style={{ color: 'var(--primary-color)' }} />
+              Auto Costing Engine
+            </h3>
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem', marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
+                <span>Total Calculated Sheets:</span>
+                <strong style={{ color: 'var(--text-primary)' }}>{costResult.totalSheets} Sheets</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
+                <span>Calculated Paper Cost:</span>
+                <strong>₹{costResult.paperCost}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
+                <span>CTP Plate Cost:</span>
+                <strong>₹{costResult.plateCost}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
+                <span>Machine Printing Cost:</span>
+                <strong>₹{costResult.printingCost}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
+                <span>Finishing Processing Cost:</span>
+                <strong>₹{costResult.finishingCost}</strong>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem', marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.95rem' }}>
+                <span>Total Net Production Cost:</span>
+                <strong style={{ color: 'var(--text-sidebar)' }}>₹{costResult.totalCost}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.1rem', color: 'var(--primary-color)' }}>
+                <span>Job Rate (+{formData.profitMargin}% margin):</span>
+                <strong style={{ fontSize: '1.25rem', fontWeight: 800 }}>₹{costResult.jobRate}</strong>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginBottom: '1.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.95rem' }}>
+                <span>Advance Paid:</span>
+                <strong style={{ color: 'var(--status-completed)' }}>-₹{formData.advance}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.1rem', color: 'var(--status-pending)' }}>
+                <span>Balance Due:</span>
+                <strong style={{ fontSize: '1.25rem', fontWeight: 800 }}>₹{costResult.balance}</strong>
+              </div>
+            </div>
+
+            <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '0.85rem', fontSize: '1rem' }}>
+              Create Job Order Ticket
             </button>
           </div>
-        </form>
-      </div>
-
-      <div className="card">
-        <h2 style={{ fontSize: '1.25rem', marginBottom: '1.5rem' }}>Recent Jobs</h2>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-            <thead>
-              <tr style={{ borderBottom: '2px solid var(--border-color)' }}>
-                <th style={{ padding: '0.75rem' }}>Job No</th>
-                <th style={{ padding: '0.75rem' }}>Customer</th>
-                <th style={{ padding: '0.75rem' }}>Job Name</th>
-                <th style={{ padding: '0.75rem' }}>Qty</th>
-                <th style={{ padding: '0.75rem' }}>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {jobs.length === 0 ? (
-                <tr>
-                  <td colSpan="5" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                    No jobs found. Create a job above.
-                  </td>
-                </tr>
-              ) : (
-                jobs.slice().reverse().map(j => (
-                  <tr key={j.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                    <td style={{ padding: '0.75rem', fontWeight: 500, color: 'var(--primary-color)' }}>{j.jobNo}</td>
-                    <td style={{ padding: '0.75rem' }}>{getCustomerName(j.customerId)}</td>
-                    <td style={{ padding: '0.75rem' }}>{j.jobName}</td>
-                    <td style={{ padding: '0.75rem' }}>{j.quantity}</td>
-                    <td style={{ padding: '0.75rem' }}>
-                      <span style={{ 
-                        padding: '0.25rem 0.5rem', 
-                        borderRadius: '1rem', 
-                        fontSize: '0.75rem', 
-                        fontWeight: 600,
-                        backgroundColor: j.status === 'Pending' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(34, 197, 94, 0.1)',
-                        color: j.status === 'Pending' ? 'var(--status-pending)' : 'var(--status-completed)'
-                      }}>
-                        {j.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
         </div>
-      </div>
+
+      </form>
     </div>
   );
 };
