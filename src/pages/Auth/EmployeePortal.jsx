@@ -124,9 +124,9 @@ const EmployeePortal = () => {
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', textAlign: 'left' }}>
             <div>
               <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Select Department *</label>
-              <select 
-                required 
-                value={selectedDept} 
+              <select
+                required
+                value={selectedDept}
                 onChange={(e) => { setSelectedDept(e.target.value); setSelectedEmpId(''); }}
                 style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem' }}
               >
@@ -137,9 +137,9 @@ const EmployeePortal = () => {
 
             <div>
               <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Your Identity Name *</label>
-              <select 
-                required 
-                value={selectedEmpId} 
+              <select
+                required
+                value={selectedEmpId}
                 onChange={(e) => setSelectedEmpId(e.target.value)}
                 disabled={!selectedDept}
                 style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem' }}
@@ -154,9 +154,9 @@ const EmployeePortal = () => {
               )}
             </div>
 
-            <button 
-              type="submit" 
-              className="btn btn-primary" 
+            <button
+              type="submit"
+              className="btn btn-primary"
               style={{ width: '100%', padding: '0.8rem', marginTop: '1rem', fontSize: '1rem' }}
               disabled={!selectedEmpId}
             >
@@ -175,7 +175,7 @@ const EmployeePortal = () => {
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h1 className="page-title">
-            <Clock size={28} style={{ display: 'inline', marginRight: '10px', color: 'var(--primary-color)' }} /> 
+            <Clock size={28} style={{ display: 'inline', marginRight: '10px', color: 'var(--primary-color)' }} />
             {selectedDept} Log Sheet
           </h1>
           <p style={{ color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
@@ -191,7 +191,7 @@ const EmployeePortal = () => {
         <h2 style={{ fontSize: '1.25rem', marginBottom: '1.5rem', fontWeight: 700 }}>
           Queue of Jobs for {selectedDept}
         </h2>
-        
+
         {deptJobs.length === 0 ? (
           <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
             <CheckCircle2 size={48} style={{ color: 'var(--status-completed)', marginBottom: '1rem', display: 'block', margin: '0 auto 1rem' }} />
@@ -205,13 +205,13 @@ const EmployeePortal = () => {
               const inProgress = stageInfo.status === 'In Progress';
 
               return (
-                <div 
-                  key={job.id} 
-                  style={{ 
-                    padding: '1.5rem', 
-                    border: '1px solid var(--border-color)', 
-                    borderRadius: '12px', 
-                    background: inProgress ? 'rgba(245, 158, 11, 0.03)' : '#ffffff',
+                <div
+                  key={job.id}
+                  style={{
+                    padding: '1.5rem',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '12px',
+                    background: inProgress ? 'rgba(245, 158, 11, 0.03)' : 'var(--bg-card)',
                     borderColor: inProgress ? 'var(--status-progress)' : 'var(--border-color)',
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -225,10 +225,10 @@ const EmployeePortal = () => {
                     <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', marginBottom: '0.5rem' }}>
                       <span style={{ fontWeight: 800, color: 'var(--primary-color)', fontSize: '1.1rem' }}>{job.jobNo}</span>
                       <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>• Date: {job.jobDate}</span>
-                      <span style={{ 
-                        padding: '0.2rem 0.5rem', 
-                        borderRadius: '4px', 
-                        fontSize: '0.75rem', 
+                      <span style={{
+                        padding: '0.2rem 0.5rem',
+                        borderRadius: '4px',
+                        fontSize: '0.75rem',
                         fontWeight: 700,
                         backgroundColor: inProgress ? 'rgba(245, 158, 11, 0.1)' : 'rgba(239, 68, 68, 0.1)',
                         color: inProgress ? 'var(--status-progress)' : 'var(--status-pending)'
@@ -240,7 +240,7 @@ const EmployeePortal = () => {
                     <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
                       Quantity: <strong>{job.quantity}</strong> | Job Size: <strong>{job.jobSizeName || job.jobSize}</strong> | Machine: <strong>{job.machineName}</strong>
                     </p>
-                    
+
                     {/* Log status context */}
                     {stageInfo.startedBy && (
                       <div style={{ marginTop: '0.75rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
@@ -251,17 +251,17 @@ const EmployeePortal = () => {
 
                   <div style={{ display: 'flex', gap: '0.75rem' }}>
                     {!inProgress ? (
-                      <button 
-                        onClick={() => handleStartTask(job.id)} 
-                        className="btn btn-primary" 
+                      <button
+                        onClick={() => handleStartTask(job.id)}
+                        className="btn btn-primary"
                         style={{ backgroundColor: 'var(--status-progress)', hoverColor: 'none', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
                       >
                         <Play size={16} /> Start Production Stage
                       </button>
                     ) : (
-                      <button 
-                        onClick={() => handleCompleteTask(job.id)} 
-                        className="btn btn-primary" 
+                      <button
+                        onClick={() => handleCompleteTask(job.id)}
+                        className="btn btn-primary"
                         style={{ backgroundColor: 'var(--status-completed)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
                       >
                         <CheckCircle2 size={16} /> Complete Task

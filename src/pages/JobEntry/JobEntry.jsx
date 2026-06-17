@@ -24,28 +24,28 @@ const JobEntry = () => {
     machineId: '',
     sizeId: '',
     paperId: '', // Original paper
-    
+
     // Auto-filled details from paper selection
     paperType: '',
     paperGsm: '',
     originalSheetSize: '',
-    
+
     numColors: '1',
     oneSideOrBoth: 'One Side',
     plateQty: '1',
     plateId: '',
     printingType: 'Original Printing', // Original Printing, Duplicate Printing, Triplicate Printing
-    
+
     // Duplicate sub-form manual overrides/selections
     duplicateConfigId: '', // Optionally load from Duplicate Master
     duplicatePaperId: '',
     duplicatePrintedOrBlank: 'Printed',
     duplicateSides: 'One Side',
-    
+
     triplicatePaperId: '',
     triplicatePrintedOrBlank: 'Printed',
     triplicateSides: 'One Side',
-    
+
     // Costing & Payments
     profitMargin: '20',
     advance: '0',
@@ -93,7 +93,7 @@ const JobEntry = () => {
     const { name, value } = e.target;
     setFormData(prev => {
       const updated = { ...prev, [name]: value };
-      
+
       // Auto-fill paper details if original paper is changed
       if (name === 'paperId') {
         const paper = papers.find(p => p.id === value);
@@ -126,7 +126,7 @@ const JobEntry = () => {
   };
 
   const handleFinishingCheck = (id) => {
-    setSelectedFinishings(prev => 
+    setSelectedFinishings(prev =>
       prev.includes(id) ? prev.filter(fId => fId !== id) : [...prev, id]
     );
   };
@@ -200,7 +200,7 @@ const JobEntry = () => {
     // 5. Printing Cost (based on impressions through the press)
     // Impressions run = sum of sheets multiplied by their printing side factors
     const originalImpressions = originalSheetsRequired * origSidesFactor;
-    
+
     let duplicateImpressions = 0;
     if (isDuplicate && formData.duplicatePrintedOrBlank === 'Printed') {
       const dupSidesFactor = formData.duplicateSides === 'Both Side' ? 2 : 1;
@@ -219,7 +219,7 @@ const JobEntry = () => {
     if (machine && totalImpressions > 0) {
       const baseRate = parseFloat(machine.perThousandRate || 0);
       const nextRate = parseFloat(machine.nextThousandRate || 0);
-      
+
       // Calculate based on thousands
       if (totalImpressions <= 1000) {
         printingCost = baseRate;
@@ -271,7 +271,7 @@ const JobEntry = () => {
     e.preventDefault();
 
     const math = getCalculatedCost();
-    
+
     // Seed department stage tracking tracking object
     const initialTracking = {
       Designing: { status: 'Pending', startedBy: '', completedBy: '', startTime: '', endTime: '' },
@@ -348,7 +348,7 @@ const JobEntry = () => {
       </div>
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-        
+
         {/* Core details */}
         <div className="card">
           <h3 style={{ fontSize: '1.25rem', marginBottom: '1.5rem', fontWeight: 700, color: 'var(--primary-color)' }}>General Information</h3>
@@ -468,7 +468,7 @@ const JobEntry = () => {
         {(formData.printingType === 'Duplicate Printing' || formData.printingType === 'Triplicate Printing') && (
           <div className="card" style={{ animation: 'fadeInDown 0.4s ease both' }}>
             <h3 style={{ fontSize: '1.25rem', marginBottom: '1.5rem', fontWeight: 700, color: 'var(--primary-color)' }}>Duplicate / Triplicate Sub-Master Details</h3>
-            
+
             {/* Quick config loader */}
             <div style={{ marginBottom: '1.5rem', maxWidth: '350px' }}>
               <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Apply Pre-set Duplicate Template</label>
@@ -545,23 +545,23 @@ const JobEntry = () => {
           <h3 style={{ fontSize: '1.25rem', marginBottom: '1.5rem', fontWeight: 700, color: 'var(--primary-color)' }}>Finishing Details</h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem' }}>
             {finishingItems.map(item => (
-              <label 
-                key={item.id} 
-                style={{ 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  gap: '0.75rem', 
-                  padding: '1rem', 
-                  border: '1px solid var(--border-color)', 
-                  borderRadius: '8px', 
+              <label
+                key={item.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.75rem',
+                  padding: '1rem',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: '8px',
                   cursor: 'pointer',
-                  background: selectedFinishings.includes(item.id) ? 'var(--primary-light)' : '#ffffff',
+                  background: selectedFinishings.includes(item.id) ? 'var(--primary-light)' : 'var(--bg-card)',
                   borderColor: selectedFinishings.includes(item.id) ? 'var(--primary-color)' : 'var(--border-color)',
                   transition: 'all 0.2s'
                 }}
               >
-                <input 
-                  type="checkbox" 
+                <input
+                  type="checkbox"
                   checked={selectedFinishings.includes(item.id)}
                   onChange={() => handleFinishingCheck(item.id)}
                   style={{ width: '18px', height: '18px', cursor: 'pointer' }}
@@ -590,11 +590,11 @@ const JobEntry = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
               <div>
                 <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Additional Notes / Job Instructions</label>
-                <textarea 
-                  name="notes" 
-                  rows="4" 
-                  value={formData.notes} 
-                  onChange={handleInputChange} 
+                <textarea
+                  name="notes"
+                  rows="4"
+                  value={formData.notes}
+                  onChange={handleInputChange}
                   placeholder="Enter details on color shades, binding margins, packaging specifications..."
                   style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}
                 />
@@ -618,7 +618,7 @@ const JobEntry = () => {
               <Calculator style={{ color: 'var(--primary-color)' }} />
               Auto Costing Engine
             </h3>
-            
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem', marginBottom: '1rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
                 <span>Total Calculated Sheets:</span>
