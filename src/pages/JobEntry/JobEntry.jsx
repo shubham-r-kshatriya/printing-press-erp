@@ -10,6 +10,7 @@ const JobEntry = () => {
   const [jobTypes, setJobTypes] = useState([]);
   const [duplicateConfigs, setDuplicateConfigs] = useState([]);
   const [finishingItems, setFinishingItems] = useState([]);
+  const [inks, setInks] = useState([]);
   const [jobs, setJobs] = useState([]);
 
   // Form states
@@ -46,6 +47,17 @@ const JobEntry = () => {
     triplicatePrintedOrBlank: 'Printed',
     triplicateSides: 'One Side',
 
+    // Duplicate fields for Bill Book logic
+    hasDuplicate: 'No',
+    numDuplicatePages: '1',
+    duplicateType: 'Printed',
+    quadruplicatePaperId: '',
+    quadruplicatePrintedOrBlank: 'Printed',
+    quadruplicateSides: 'One Side',
+    duplicateInkId: '',
+    triplicateInkId: '',
+    quadruplicateInkId: '',
+
     // Costing & Payments
     profitMargin: '20',
     advance: '0',
@@ -80,6 +92,9 @@ const JobEntry = () => {
 
     const savedFinishings = localStorage.getItem('shree_finishings') ? JSON.parse(localStorage.getItem('shree_finishings')) : [];
     setFinishingItems(savedFinishings);
+
+    const savedInks = localStorage.getItem('shree_inks') ? JSON.parse(localStorage.getItem('shree_inks')) : [];
+    setInks(savedInks);
 
     const savedJobs = localStorage.getItem('shree_jobs') ? JSON.parse(localStorage.getItem('shree_jobs')) : [];
     setJobs(savedJobs);
@@ -121,6 +136,16 @@ const JobEntry = () => {
         }
       }
 
+      if (name === 'jobTypeId') {
+        const selectedJobType = jobTypes.find(jt => jt.id === value);
+        const isBillBook = selectedJobType?.typeName?.trim()?.toLowerCase() === 'bill book';
+        if (isBillBook) {
+          updated.hasDuplicate = 'Yes';
+        } else {
+          updated.hasDuplicate = 'No';
+        }
+      }
+
       return updated;
     });
   };
@@ -150,70 +175,116 @@ const JobEntry = () => {
     const originalSheetsRequired = Math.ceil(qty / ups) + wastage;
     const originalPaperCost = originalSheetsRequired * origPaperRate;
 
+    // Check if job type is Bill Book
+    const selectedJobType = jobTypes.find(jt => jt.id === formData.jobTypeId);
+    const isBillBook = selectedJobType?.typeName?.trim()?.toLowerCase() === 'bill book';
+
     // Duplicate copy details
     let duplicateSheetsRequired = 0;
     let duplicatePaperCost = 0;
-    const isDuplicate = formData.printingType === 'Duplicate Printing' || formData.printingType === 'Triplicate Printing';
-    if (isDuplicate && formData.duplicatePaperId) {
-      const dupPaper = papers.find(p => p.id === formData.duplicatePaperId);
-      const dupPaperRate = dupPaper ? parseFloat(dupPaper.rate || 0) : 0;
-      duplicateSheetsRequired = Math.ceil(qty / ups) + wastage;
-      duplicatePaperCost = duplicateSheetsRequired * dupPaperRate;
-    }
-
-    // Triplicate copy details
     let triplicateSheetsRequired = 0;
     let triplicatePaperCost = 0;
-    const isTriplicate = formData.printingType === 'Triplicate Printing';
-    if (isTriplicate && formData.triplicatePaperId) {
-      const tripPaper = papers.find(p => p.id === formData.triplicatePaperId);
-      const tripPaperRate = tripPaper ? parseFloat(tripPaper.rate || 0) : 0;
-      triplicateSheetsRequired = Math.ceil(qty / ups) + wastage;
-      triplicatePaperCost = triplicateSheetsRequired * tripPaperRate;
-    }
+    let quadruplicateSheetsRequired = 0;
+    let quadruplicatePaperCost = 0;
 
-    const totalSheets = originalSheetsRequired + duplicateSheetsRequired + triplicateSheetsRequired;
-    const totalPaperCost = originalPaperCost + duplicatePaperCost + triplicatePaperCost;
+    let duplicatePlates = 0;
+    let triplicatePlates = 0;
+    let quadruplicatePlates = 0;
 
-    // 4. Plates
+    let duplicateImpressions = 0;
+    let triplicateImpressions = 0;
+    let quadruplicateImpressions = 0;
+
     const colorsCount = parseInt(formData.numColors || 1);
     const origSidesFactor = formData.oneSideOrBoth === 'Both Side' ? 2 : 1;
     const originalPlates = colorsCount * origSidesFactor;
+    const originalImpressions = originalSheetsRequired * origSidesFactor;
 
-    let duplicatePlates = 0;
-    if (isDuplicate && formData.duplicatePrintedOrBlank === 'Printed') {
-      const dupSidesFactor = formData.duplicateSides === 'Both Side' ? 2 : 1;
-      duplicatePlates = colorsCount * dupSidesFactor;
+    if (isBillBook) {
+      const numPages = parseInt(formData.numDuplicatePages || 1);
+      const isPrinted = formData.duplicateType === 'Printed';
+
+      // 1st duplicate copy
+      if (numPages >= 1 && formData.duplicatePaperId) {
+        const dupPaper = papers.find(p => p.id === formData.duplicatePaperId);
+        const dupPaperRate = dupPaper ? parseFloat(dupPaper.rate || 0) : 0;
+        duplicateSheetsRequired = Math.ceil(qty / ups) + wastage;
+        duplicatePaperCost = duplicateSheetsRequired * dupPaperRate;
+
+        if (isPrinted) {
+          const dupSidesFactor = (formData.duplicateSides || 'One Side') === 'Both Side' ? 2 : 1;
+          duplicatePlates = colorsCount * dupSidesFactor;
+          duplicateImpressions = duplicateSheetsRequired * dupSidesFactor;
+        }
+      }
+
+      // 2nd duplicate copy
+      if (numPages >= 2 && formData.triplicatePaperId) {
+        const tripPaper = papers.find(p => p.id === formData.triplicatePaperId);
+        const tripPaperRate = tripPaper ? parseFloat(tripPaper.rate || 0) : 0;
+        triplicateSheetsRequired = Math.ceil(qty / ups) + wastage;
+        triplicatePaperCost = triplicateSheetsRequired * tripPaperRate;
+
+        if (isPrinted) {
+          const tripSidesFactor = (formData.triplicateSides || 'One Side') === 'Both Side' ? 2 : 1;
+          triplicatePlates = colorsCount * tripSidesFactor;
+          triplicateImpressions = triplicateSheetsRequired * tripSidesFactor;
+        }
+      }
+
+      // 3rd duplicate copy
+      if (numPages >= 3 && formData.quadruplicatePaperId) {
+        const quadPaper = papers.find(p => p.id === formData.quadruplicatePaperId);
+        const quadPaperRate = quadPaper ? parseFloat(quadPaper.rate || 0) : 0;
+        quadruplicateSheetsRequired = Math.ceil(qty / ups) + wastage;
+        quadruplicatePaperCost = quadruplicateSheetsRequired * quadPaperRate;
+
+        if (isPrinted) {
+          const quadSidesFactor = (formData.quadruplicateSides || 'One Side') === 'Both Side' ? 2 : 1;
+          quadruplicatePlates = colorsCount * quadSidesFactor;
+          quadruplicateImpressions = quadruplicateSheetsRequired * quadSidesFactor;
+        }
+      }
+    } else {
+      // Normal/Old logic using printingType select
+      const isDuplicate = formData.printingType === 'Duplicate Printing' || formData.printingType === 'Triplicate Printing';
+      if (isDuplicate && formData.duplicatePaperId) {
+        const dupPaper = papers.find(p => p.id === formData.duplicatePaperId);
+        const dupPaperRate = dupPaper ? parseFloat(dupPaper.rate || 0) : 0;
+        duplicateSheetsRequired = Math.ceil(qty / ups) + wastage;
+        duplicatePaperCost = duplicateSheetsRequired * dupPaperRate;
+
+        if (formData.duplicatePrintedOrBlank === 'Printed') {
+          const dupSidesFactor = formData.duplicateSides === 'Both Side' ? 2 : 1;
+          duplicatePlates = colorsCount * dupSidesFactor;
+          duplicateImpressions = duplicateSheetsRequired * dupSidesFactor;
+        }
+      }
+
+      const isTriplicate = formData.printingType === 'Triplicate Printing';
+      if (isTriplicate && formData.triplicatePaperId) {
+        const tripPaper = papers.find(p => p.id === formData.triplicatePaperId);
+        const tripPaperRate = tripPaper ? parseFloat(tripPaper.rate || 0) : 0;
+        triplicateSheetsRequired = Math.ceil(qty / ups) + wastage;
+        triplicatePaperCost = triplicateSheetsRequired * tripPaperRate;
+
+        if (formData.triplicatePrintedOrBlank === 'Printed') {
+          const tripSidesFactor = formData.triplicateSides === 'Both Side' ? 2 : 1;
+          triplicatePlates = colorsCount * tripSidesFactor;
+          triplicateImpressions = triplicateSheetsRequired * tripSidesFactor;
+        }
+      }
     }
 
-    let triplicatePlates = 0;
-    if (isTriplicate && formData.triplicatePrintedOrBlank === 'Printed') {
-      const tripSidesFactor = formData.triplicateSides === 'Both Side' ? 2 : 1;
-      triplicatePlates = colorsCount * tripSidesFactor;
-    }
+    const totalSheets = originalSheetsRequired + duplicateSheetsRequired + triplicateSheetsRequired + quadruplicateSheetsRequired;
+    const totalPaperCost = originalPaperCost + duplicatePaperCost + triplicatePaperCost + quadruplicatePaperCost;
 
-    const totalPlatesQty = originalPlates + duplicatePlates + triplicatePlates;
+    const totalPlatesQty = originalPlates + duplicatePlates + triplicatePlates + quadruplicatePlates;
     const selectedPlate = plates.find(p => p.id === formData.plateId);
     const plateRate = selectedPlate ? parseFloat(selectedPlate.plateRate || 0) : 0;
     const totalPlateCost = totalPlatesQty * plateRate;
 
-    // 5. Printing Cost (based on impressions through the press)
-    // Impressions run = sum of sheets multiplied by their printing side factors
-    const originalImpressions = originalSheetsRequired * origSidesFactor;
-
-    let duplicateImpressions = 0;
-    if (isDuplicate && formData.duplicatePrintedOrBlank === 'Printed') {
-      const dupSidesFactor = formData.duplicateSides === 'Both Side' ? 2 : 1;
-      duplicateImpressions = duplicateSheetsRequired * dupSidesFactor;
-    }
-
-    let triplicateImpressions = 0;
-    if (isTriplicate && formData.triplicatePrintedOrBlank === 'Printed') {
-      const tripSidesFactor = formData.triplicateSides === 'Both Side' ? 2 : 1;
-      triplicateImpressions = triplicateSheetsRequired * tripSidesFactor;
-    }
-
-    const totalImpressions = originalImpressions + duplicateImpressions + triplicateImpressions;
+    const totalImpressions = originalImpressions + duplicateImpressions + triplicateImpressions + quadruplicateImpressions;
 
     let printingCost = 0;
     if (machine && totalImpressions > 0) {
@@ -330,6 +401,15 @@ const JobEntry = () => {
       triplicatePaperId: '',
       triplicatePrintedOrBlank: 'Printed',
       triplicateSides: 'One Side',
+      quadruplicatePaperId: '',
+      quadruplicatePrintedOrBlank: 'Printed',
+      quadruplicateSides: 'One Side',
+      hasDuplicate: 'No',
+      numDuplicatePages: '1',
+      duplicateType: 'Printed',
+      duplicateInkId: '',
+      triplicateInkId: '',
+      quadruplicateInkId: '',
       profitMargin: '20',
       advance: '0',
       notes: ''
@@ -339,6 +419,9 @@ const JobEntry = () => {
   };
 
   const getCustomerName = (id) => customers.find(c => c.id === id)?.name || 'Unknown';
+
+  const selectedJobType = jobTypes.find(jt => jt.id === formData.jobTypeId);
+  const isBillBook = selectedJobType?.typeName?.trim()?.toLowerCase() === 'bill book';
 
   return (
     <div>
@@ -453,91 +536,225 @@ const JobEntry = () => {
               <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Calculated Plate Qty</label>
               <input type="text" disabled value={costResult.plateQty} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem', fontWeight: 700 }} />
             </div>
-            <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Printing Classification</label>
-              <select name="printingType" value={formData.printingType} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
-                <option value="Original Printing">Original Printing</option>
-                <option value="Duplicate Printing">Original + Duplicate Printing</option>
-                <option value="Triplicate Printing">Original + Duplicate + Triplicate</option>
-              </select>
-            </div>
+            {!isBillBook && (
+              <div>
+                <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Printing Classification</label>
+                <select name="printingType" value={formData.printingType} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                  <option value="Original Printing">Original Printing</option>
+                  <option value="Duplicate Printing">Original + Duplicate Printing</option>
+                  <option value="Triplicate Printing">Original + Duplicate + Triplicate</option>
+                </select>
+              </div>
+            )}
           </div>
         </div>
 
         {/* Multi-part (Duplicate / Triplicate Sub masters) */}
-        {(formData.printingType === 'Duplicate Printing' || formData.printingType === 'Triplicate Printing') && (
+        {isBillBook ? (
           <div className="card" style={{ animation: 'fadeInDown 0.4s ease both' }}>
-            <h3 style={{ fontSize: '1.25rem', marginBottom: '1.5rem', fontWeight: 700, color: 'var(--primary-color)' }}>Duplicate / Triplicate Sub-Master Details</h3>
+            <h3 style={{ fontSize: '1.25rem', marginBottom: '1.5rem', fontWeight: 700, color: 'var(--primary-color)' }}>Duplicate Details Section</h3>
 
-            {/* Quick config loader */}
-            <div style={{ marginBottom: '1.5rem', maxWidth: '350px' }}>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Apply Pre-set Duplicate Template</label>
-              <select name="duplicateConfigId" value={formData.duplicateConfigId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
-                <option value="">-- Choose Template --</option>
-                {duplicateConfigs.map(dc => <option key={dc.id} value={dc.id}>{dc.configName} (sets: {dc.bookOfPages})</option>)}
-              </select>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1.5rem' }}>
+              <div>
+                <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Duplicate</label>
+                <select disabled value="Yes" style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem', background: '#f1f5f9', cursor: 'not-allowed' }}>
+                  <option value="Yes">YES</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Number of Duplicate Pages *</label>
+                <select name="numDuplicatePages" value={formData.numDuplicatePages || '1'} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Duplicate Type *</label>
+                <select name="duplicateType" value={formData.duplicateType || 'Printed'} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                  <option value="Plain">Plain</option>
+                  <option value="Printed">Printed</option>
+                </select>
+              </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
-              {/* Duplicate configs */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '2rem' }}>
+              {/* Duplicate Page 1 Config */}
               <div style={{ padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <h4 style={{ fontWeight: 700, marginBottom: '1rem', color: 'var(--text-sidebar)' }}>Duplicate Copy Parameters</h4>
+                <h4 style={{ fontWeight: 700, marginBottom: '1rem', color: 'var(--text-sidebar)' }}>Duplicate Copy 1 Parameters</h4>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                   <div>
-                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Duplicate Copy Paper stock *</label>
+                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Paper Stock *</label>
                     <select required name="duplicatePaperId" value={formData.duplicatePaperId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
                       <option value="">Select Paper</option>
                       {papers.map(p => <option key={p.id} value={p.id}>{p.paperType} - {p.gsm} GSM ({p.paperSize})</option>)}
                     </select>
                   </div>
-                  <div>
-                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Print Type</label>
-                    <select name="duplicatePrintedOrBlank" value={formData.duplicatePrintedOrBlank} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
-                      <option>Printed</option>
-                      <option>Blank</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Printing Side</label>
-                    <select name="duplicateSides" value={formData.duplicateSides} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
-                      <option>One Side</option>
-                      <option>Both Side</option>
-                    </select>
-                  </div>
+                  {formData.duplicateType === 'Printed' && (
+                    <>
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Printing Side</label>
+                        <select name="duplicateSides" value={formData.duplicateSides || 'One Side'} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                          <option>One Side</option>
+                          <option>Both Side</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Ink Color *</label>
+                        <select required name="duplicateInkId" value={formData.duplicateInkId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                          <option value="">Select Ink Color</option>
+                          {inks.map(i => <option key={i.id} value={i.id}>{i.colorName}</option>)}
+                        </select>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
 
-              {/* Triplicate configs */}
-              {formData.printingType === 'Triplicate Printing' && (
-                <div style={{ padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <h4 style={{ fontWeight: 700, marginBottom: '1rem', color: 'var(--text-sidebar)' }}>Triplicate Copy Parameters</h4>
+              {/* Duplicate Page 2 Config */}
+              {parseInt(formData.numDuplicatePages) >= 2 && (
+                <div style={{ padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border-color)', animation: 'fadeInDown 0.3s ease both' }}>
+                  <h4 style={{ fontWeight: 700, marginBottom: '1rem', color: 'var(--text-sidebar)' }}>Duplicate Copy 2 (Triplicate) Parameters</h4>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     <div>
-                      <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Triplicate Copy Paper stock *</label>
+                      <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Paper Stock *</label>
                       <select required name="triplicatePaperId" value={formData.triplicatePaperId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                        <option value="">Select Paper</option>
+                        {papers.map(p => <option key={p.id} value={p.id}>{p.paperType} - {p.gsm} GSM ({p.paperSize})</option>)}
+                      </select>
+                    </div>
+                    {formData.duplicateType === 'Printed' && (
+                      <>
+                        <div>
+                          <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Printing Side</label>
+                          <select name="triplicateSides" value={formData.triplicateSides || 'One Side'} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                            <option>One Side</option>
+                            <option>Both Side</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Ink Color *</label>
+                          <select required name="triplicateInkId" value={formData.triplicateInkId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                            <option value="">Select Ink Color</option>
+                            {inks.map(i => <option key={i.id} value={i.id}>{i.colorName}</option>)}
+                          </select>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Duplicate Page 3 Config */}
+              {parseInt(formData.numDuplicatePages) >= 3 && (
+                <div style={{ padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border-color)', animation: 'fadeInDown 0.3s ease both' }}>
+                  <h4 style={{ fontWeight: 700, marginBottom: '1rem', color: 'var(--text-sidebar)' }}>Duplicate Copy 3 (Quadruplicate) Parameters</h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Paper Stock *</label>
+                      <select required name="quadruplicatePaperId" value={formData.quadruplicatePaperId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                        <option value="">Select Paper</option>
+                        {papers.map(p => <option key={p.id} value={p.id}>{p.paperType} - {p.gsm} GSM ({p.paperSize})</option>)}
+                      </select>
+                    </div>
+                    {formData.duplicateType === 'Printed' && (
+                      <>
+                        <div>
+                          <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Printing Side</label>
+                          <select name="quadruplicateSides" value={formData.quadruplicateSides || 'One Side'} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                            <option>One Side</option>
+                            <option>Both Side</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Ink Color *</label>
+                          <select required name="quadruplicateInkId" value={formData.quadruplicateInkId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                            <option value="">Select Ink Color</option>
+                            {inks.map(i => <option key={i.id} value={i.id}>{i.colorName}</option>)}
+                          </select>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          (formData.printingType === 'Duplicate Printing' || formData.printingType === 'Triplicate Printing') && (
+            <div className="card" style={{ animation: 'fadeInDown 0.4s ease both' }}>
+              <h3 style={{ fontSize: '1.25rem', marginBottom: '1.5rem', fontWeight: 700, color: 'var(--primary-color)' }}>Duplicate / Triplicate Sub-Master Details</h3>
+
+              {/* Quick config loader */}
+              <div style={{ marginBottom: '1.5rem', maxWidth: '350px' }}>
+                <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>Apply Pre-set Duplicate Template</label>
+                <select name="duplicateConfigId" value={formData.duplicateConfigId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                  <option value="">-- Choose Template --</option>
+                  {duplicateConfigs.map(dc => <option key={dc.id} value={dc.id}>{dc.configName} (sets: {dc.bookOfPages})</option>)}
+                </select>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
+                {/* Duplicate configs */}
+                <div style={{ padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  <h4 style={{ fontWeight: 700, marginBottom: '1rem', color: 'var(--text-sidebar)' }}>Duplicate Copy Parameters</h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Duplicate Copy Paper stock *</label>
+                      <select required name="duplicatePaperId" value={formData.duplicatePaperId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
                         <option value="">Select Paper</option>
                         {papers.map(p => <option key={p.id} value={p.id}>{p.paperType} - {p.gsm} GSM ({p.paperSize})</option>)}
                       </select>
                     </div>
                     <div>
                       <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Print Type</label>
-                      <select name="triplicatePrintedOrBlank" value={formData.triplicatePrintedOrBlank} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                      <select name="duplicatePrintedOrBlank" value={formData.duplicatePrintedOrBlank} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
                         <option>Printed</option>
                         <option>Blank</option>
                       </select>
                     </div>
                     <div>
                       <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Printing Side</label>
-                      <select name="triplicateSides" value={formData.triplicateSides} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                      <select name="duplicateSides" value={formData.duplicateSides} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
                         <option>One Side</option>
                         <option>Both Side</option>
                       </select>
                     </div>
                   </div>
                 </div>
-              )}
+
+                {/* Triplicate configs */}
+                {formData.printingType === 'Triplicate Printing' && (
+                  <div style={{ padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                    <h4 style={{ fontWeight: 700, marginBottom: '1rem', color: 'var(--text-sidebar)' }}>Triplicate Copy Parameters</h4>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Triplicate Copy Paper stock *</label>
+                        <select required name="triplicatePaperId" value={formData.triplicatePaperId} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                          <option value="">Select Paper</option>
+                          {papers.map(p => <option key={p.id} value={p.id}>{p.paperType} - {p.gsm} GSM ({p.paperSize})</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Print Type</label>
+                        <select name="triplicatePrintedOrBlank" value={formData.triplicatePrintedOrBlank} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                          <option>Printed</option>
+                          <option>Blank</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>Printing Side</label>
+                        <select name="triplicateSides" value={formData.triplicateSides} onChange={handleInputChange} style={{ width: '100%', padding: '0.6rem', borderRadius: '0.5rem' }}>
+                          <option>One Side</option>
+                          <option>Both Side</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          )
         )}
 
         {/* Finishing List */}
@@ -613,58 +830,58 @@ const JobEntry = () => {
           </div>
 
           {/* Auto Costing Output Panel */}
-          <div className="card animate-pulse" style={{ background: '#f8fafc', border: '2px solid var(--primary-light)' }}>
-            <h3 style={{ fontSize: '1.25rem', marginBottom: '1.25rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Calculator style={{ color: 'var(--primary-color)' }} />
+          <div className="card animate-pulse" style={{ background: 'var(--primary-color)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff' }}>
+            <h3 style={{ fontSize: '1.25rem', marginBottom: '1.25rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#ffffff' }}>
+              <Calculator style={{ color: '#ffffff' }} />
               Auto Costing Engine
             </h3>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem', marginBottom: '1rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderBottom: '1px solid rgba(255, 255, 255, 0.2)', paddingBottom: '1rem', marginBottom: '1rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                <span>Total Calculated Sheets:</span>
-                <strong style={{ color: 'var(--text-primary)' }}>{costResult.totalSheets} Sheets</strong>
+                <span style={{ color: 'rgba(255, 255, 255, 0.85)' }}>Total Calculated Sheets:</span>
+                <strong style={{ color: '#ffffff' }}>{costResult.totalSheets} Sheets</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                <span>Calculated Paper Cost:</span>
-                <strong>₹{costResult.paperCost}</strong>
+                <span style={{ color: 'rgba(255, 255, 255, 0.85)' }}>Calculated Paper Cost:</span>
+                <strong style={{ color: '#ffffff' }}>₹{costResult.paperCost}</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                <span>CTP Plate Cost:</span>
-                <strong>₹{costResult.plateCost}</strong>
+                <span style={{ color: 'rgba(255, 255, 255, 0.85)' }}>CTP Plate Cost:</span>
+                <strong style={{ color: '#ffffff' }}>₹{costResult.plateCost}</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                <span>Machine Printing Cost:</span>
-                <strong>₹{costResult.printingCost}</strong>
+                <span style={{ color: 'rgba(255, 255, 255, 0.85)' }}>Machine Printing Cost:</span>
+                <strong style={{ color: '#ffffff' }}>₹{costResult.printingCost}</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                <span>Finishing Processing Cost:</span>
-                <strong>₹{costResult.finishingCost}</strong>
+                <span style={{ color: 'rgba(255, 255, 255, 0.85)' }}>Finishing Processing Cost:</span>
+                <strong style={{ color: '#ffffff' }}>₹{costResult.finishingCost}</strong>
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem', marginBottom: '1rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderBottom: '1px solid rgba(255, 255, 255, 0.2)', paddingBottom: '1rem', marginBottom: '1rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.95rem' }}>
-                <span>Total Net Production Cost:</span>
-                <strong style={{ color: 'var(--text-sidebar)' }}>₹{costResult.totalCost}</strong>
+                <span style={{ color: 'rgba(255, 255, 255, 0.85)' }}>Total Net Production Cost:</span>
+                <strong style={{ color: '#ffffff' }}>₹{costResult.totalCost}</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.1rem', color: 'var(--primary-color)' }}>
-                <span>Job Rate (+{formData.profitMargin}% margin):</span>
-                <strong style={{ fontSize: '1.25rem', fontWeight: 800 }}>₹{costResult.jobRate}</strong>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.1rem', color: '#ffffff' }}>
+                <span style={{ color: 'rgba(255, 255, 255, 0.9)' }}>Job Rate (+{formData.profitMargin}% margin):</span>
+                <strong style={{ fontSize: '1.25rem', fontWeight: 800, color: '#ffffff' }}>₹{costResult.jobRate}</strong>
               </div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginBottom: '1.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.95rem' }}>
-                <span>Advance Paid:</span>
-                <strong style={{ color: 'var(--status-completed)' }}>-₹{formData.advance}</strong>
+                <span style={{ color: 'rgba(255, 255, 255, 0.85)' }}>Advance Paid:</span>
+                <strong style={{ color: '#a7f3d0' }}>-₹{formData.advance}</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.1rem', color: 'var(--status-pending)' }}>
-                <span>Balance Due:</span>
-                <strong style={{ fontSize: '1.25rem', fontWeight: 800 }}>₹{costResult.balance}</strong>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.1rem', color: '#ffffff' }}>
+                <span style={{ color: 'rgba(255, 255, 255, 0.9)' }}>Balance Due:</span>
+                <strong style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fca5a5' }}>₹{costResult.balance}</strong>
               </div>
             </div>
 
-            <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '0.85rem', fontSize: '1rem' }}>
+            <button type="submit" className="btn btn-submit-ticket" style={{ width: '100%', padding: '0.85rem', fontSize: '1rem', background: '#ffffff', color: 'var(--primary-color)', border: 'none', fontWeight: 800, transition: 'all 0.2s' }}>
               Create Job Order Ticket
             </button>
           </div>
