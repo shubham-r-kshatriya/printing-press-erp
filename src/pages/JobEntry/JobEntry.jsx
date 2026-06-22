@@ -580,7 +580,7 @@ const JobEntry = () => {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '2rem' }}>
               {/* Duplicate Page 1 Config */}
-              <div style={{ padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+              <div style={{ padding: '1rem', background: 'var(--bg-input-disabled)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                 <h4 style={{ fontWeight: 700, marginBottom: '1rem', color: 'var(--text-sidebar)' }}>Duplicate Copy 1 Parameters</h4>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                   <div>
@@ -613,7 +613,7 @@ const JobEntry = () => {
 
               {/* Duplicate Page 2 Config */}
               {parseInt(formData.numDuplicatePages) >= 2 && (
-                <div style={{ padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border-color)', animation: 'fadeInDown 0.3s ease both' }}>
+                <div style={{ padding: '1rem', background: 'var(--bg-input-disabled)', borderRadius: '8px', border: '1px solid var(--border-color)', animation: 'fadeInDown 0.3s ease both' }}>
                   <h4 style={{ fontWeight: 700, marginBottom: '1rem', color: 'var(--text-sidebar)' }}>Duplicate Copy 2 (Triplicate) Parameters</h4>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     <div>
@@ -647,7 +647,7 @@ const JobEntry = () => {
 
               {/* Duplicate Page 3 Config */}
               {parseInt(formData.numDuplicatePages) >= 3 && (
-                <div style={{ padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border-color)', animation: 'fadeInDown 0.3s ease both' }}>
+                <div style={{ padding: '1rem', background: 'var(--bg-input-disabled)', borderRadius: '8px', border: '1px solid var(--border-color)', animation: 'fadeInDown 0.3s ease both' }}>
                   <h4 style={{ fontWeight: 700, marginBottom: '1rem', color: 'var(--text-sidebar)' }}>Duplicate Copy 3 (Quadruplicate) Parameters</h4>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     <div>

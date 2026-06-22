@@ -8,10 +8,20 @@ const EmployeeMaster = () => {
     id: '',
     name: '',
     mobile: '',
-    department: 'Printing'
+    department: 'Designing'
   });
 
-  const departments = ["Printing", "Binding", "Cutting", "Packing", "Numbering"];
+  const departments = [
+    "Designing",
+    "Printing",
+    "Cutting",
+    "Lamination",
+    "Binding",
+    "Packing",
+    "Numbering",
+    "Ready for delivery",
+    "Dispatch"
+  ];
 
   useEffect(() => {
     const saved = localStorage.getItem('shree_employees');
@@ -36,7 +46,7 @@ const EmployeeMaster = () => {
     setEmployees(updated);
     localStorage.setItem('shree_employees', JSON.stringify(updated));
     
-    setFormData({ id: '', name: '', mobile: '', department: 'Printing' });
+    setFormData({ id: '', name: '', mobile: '', department: 'Designing' });
     setIsEditing(false);
   };
 
@@ -114,7 +124,7 @@ const EmployeeMaster = () => {
               <button 
                 type="button" 
                 className="btn" 
-                onClick={() => { setIsEditing(false); setFormData({ id: '', name: '', mobile: '', department: 'Printing' }); }}
+                onClick={() => { setIsEditing(false); setFormData({ id: '', name: '', mobile: '', department: 'Designing' }); }}
               >
                 <X size={18} /> Cancel
               </button>

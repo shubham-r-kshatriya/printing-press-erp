@@ -15,18 +15,24 @@ import {
   Truck,
   UserCheck,
   TrendingUp,
-  Calculator
+  Calculator,
+  X
 } from 'lucide-react';
 
-const Sidebar = () => {
+const Sidebar = ({ isOpen, closeSidebar }) => {
   return (
-    <aside className="sidebar">
-      <div className="sidebar-header">
-        <Printer className="sidebar-logo" size={28} />
-        <div className="sidebar-brand">
-          <span className="sidebar-title">PressFlow ERP</span>
-          <span className="sidebar-subtitle">Shree Printing Press</span>
+    <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
+      <div className="sidebar-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+          <Printer className="sidebar-logo" size={28} />
+          <div className="sidebar-brand">
+            <span className="sidebar-title">PressFlow ERP</span>
+            <span className="sidebar-subtitle">Shree Printing Press</span>
+          </div>
         </div>
+        <button className="mobile-close-btn" onClick={closeSidebar}>
+          <X size={24} />
+        </button>
       </div>
       
       <nav className="sidebar-nav">

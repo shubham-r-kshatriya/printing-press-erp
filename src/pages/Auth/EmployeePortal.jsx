@@ -8,7 +8,17 @@ const EmployeePortal = () => {
   const [selectedEmpId, setSelectedEmpId] = useState('');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-  const departments = ["Printing", "Binding", "Cutting", "Packing", "Numbering"];
+  const departments = [
+    "Designing",
+    "Printing",
+    "Cutting",
+    "Lamination",
+    "Binding",
+    "Packing",
+    "Numbering",
+    "Ready for delivery",
+    "Dispatch"
+  ];
 
   useEffect(() => {
     const savedEmployees = localStorage.getItem('shree_employees');
@@ -84,11 +94,15 @@ const EmployeePortal = () => {
 
         // Determine next stage
         let nextOverallStatus = stage;
-        if (stage === 'Printing') nextOverallStatus = 'Cutting';
-        else if (stage === 'Cutting') nextOverallStatus = 'Binding';
+        if (stage === 'Designing') nextOverallStatus = 'Printing';
+        else if (stage === 'Printing') nextOverallStatus = 'Cutting';
+        else if (stage === 'Cutting') nextOverallStatus = 'Lamination';
+        else if (stage === 'Lamination') nextOverallStatus = 'Binding';
         else if (stage === 'Binding') nextOverallStatus = 'Packing';
         else if (stage === 'Packing') nextOverallStatus = 'Ready for delivery';
         else if (stage === 'Numbering') nextOverallStatus = 'Ready for delivery'; // Secondary/optional stage
+        else if (stage === 'Ready for delivery') nextOverallStatus = 'Dispatch';
+        else if (stage === 'Dispatch') nextOverallStatus = 'Completed';
 
         return {
           ...job,
