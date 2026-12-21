@@ -1,16 +1,25 @@
-# React + Vite
+# Shree Offset ERP
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**Shree Offset ERP – Printing Press Management System**
 
-Currently, two official plugins are available:
+A web-based ERP application developed to manage printing press business operations.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 🌐 Live Demo
+https://shree-offset-erp.vercel.app/
 
-## React Compiler
+## 💻 Source Code
+https://github.com/shubham-r-kshatriya/printing-press-erp
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 🚀 Technologies Used
+- React.js
+- Vite
+- JavaScript
+- HTML5
+- CSS3
 
-## Expanding the ESLint configuration
+## 📌 Project Overview
+Shree Offset ERP is a web-based application designed for printing press management. It provides a digital platform to manage business operations efficiently.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## 👨‍💻 Developer
+Shubham Kshatriya
+
